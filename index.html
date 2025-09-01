@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVR Single-page Converters</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+  <style>
+    body { font-family: sans-serif; margin:0; padding:0; background:#f9f9f9; }
+    .container { max-width: 800px; margin: auto; padding: 16px; }
+    .btn { padding: 8px 12px; border-radius:4px; border:none; cursor:pointer; }
+    .btn.active { background:#0ea5e9; color:white; }
+    .input, select { padding:6px; border-radius:4px; border:1px solid #ccc; width:100%; }
+    .section { background:white; padding:12px; border-radius:4px; margin-bottom:12px; box-shadow: 0 0 4px rgba(0,0,0,0.1); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    function ConvertersStarter() {
+      const [tab, setTab] = useState('cbm');
+      const [length, setLength] = useState(1);
+      const [width, setWidth] = useState(1);
+      const [height, setHeight] = useState(1);
+      const [dimUnit, setDimUnit] = useState('m');
+      const cbm = (() => {
+        const L=parseFloat(length)||0, W=parseFloat(width)||0, H=parseFloat(height)||0;
+        if(dimUnit==='cm') return L*W*H/1e6;
+        if(dimUnit==='mm') return L*W*H/1e9;
+        return L*W*H;
+      })();
+      const volumetricWeightKg = cbm*167;
+
+      const [awg, setAwg] = useState('10');
+      const [mm2, setMm2] = useState('5.26');
+      const [awgDirection, setAwgDirection] = useState('toMM2');
+      const awgToMm2 = a => 0.012668 * Math.pow(92, (36-parseFloat(a))/39);
+      const mm2ToAwg = m => 36 - 39*Math.log(parseFloat(m)/0.012668)/Math.log(92);
+      const awgResult = awgDirection==='toMM2'?awgToMm2(awg):mm2ToAwg(mm2);
+
+      const [fuelPrice,setFuelPrice]=useState('1.90');
+      const [fuelConsumption,setFuelConsumption]=useState('10');
+      const fuelCostPerKm = (parseFloat(fuelPrice)*parseFloat(fuelConsumption))/100;
+
+      const copy = text => navigator.clipboard && navigator.clipboard.writeText(text);
+
+      return (
+        <div className="container">
+          <h1>AVR Single-page Converters</h1>
+          <p>CBM • AWG ↔ mm² • Fuel Cost / km</p>
+          <div style={{display:'flex', gap:'8px', marginBottom:'12px'}}>
+            {['cbm','awg','fuel'].map(t => (
+              <button key={t} className={`btn ${tab===t?'active':''}`} onClick={()=>setTab(t)}>{t==='cbm'?'CBM / Volumetric':t==='awg'?'AWG ↔ mm²':'Fuel Cost / km'}</button>
+            ))}
+          </div>
+
+          {tab==='cbm' && <div className="section">
+            <h3>CBM / Volumetric</h3>
+            <input className="input" value={length} onChange={e=>setLength(e.target.value)} placeholder="Length" />
+            <input className="input" value={width} onChange={e=>setWidth(e.target.value)} placeholder="Width" />
+            <input className="input" value={height} onChange={e=>setHeight(e.target.value)} placeholder="Height" />
+            <select className="input" value={dimUnit} onChange={e=>setDimUnit(e.target.value)}>
+              <option value="m">meters</option>
+              <option value="cm">centimeters</option>
+              <option value="mm">millimeters</option>
+            </select>
+            <p>CBM: {cbm.toFixed(4)} m³</p>
+            <p>Volumetric weight: {volumetricWeightKg.toFixed(1)} kg</p>
+            <button className="btn" onClick={()=>copy(`${cbm.toFixed(4)} m³`)}>Copy</button>
+          </div>}
+
+          {tab==='awg' && <div className="section">
+            <h3>AWG ↔ mm²</h3>
+            <select className="input" value={awgDirection} onChange={e=>setAwgDirection(e.target.value)}>
+              <option value="toMM2">AWG → mm²</option>
+              <option value="toAWG">mm² → AWG</option>
+            </select>
+            <input className="input" value={awgDirection==='toMM2'?awg:mm2} onChange={e=>awgDirection==='toMM2'?setAwg(e.target.value):setMm2(e.target.value)} placeholder={awgDirection==='toMM2'?'AWG':'mm²'} />
+            <p>Result: {awgResult.toFixed(3)} {awgDirection==='toMM2'?'mm²':'AWG'}</p>
+            <button className="btn" onClick={()=>copy(awgResult.toFixed(3))}>Copy</button>
+          </div>}
+
+          {tab==='fuel' && <div className="section">
+            <h3>Fuel Cost per km</h3>
+            <input className="input" value={fuelPrice} onChange={e=>setFuelPrice(e.target.value)} placeholder="Fuel price QAR/L" />
+            <input className="input" value={fuelConsumption} onChange={e=>setFuelConsumption(e.target.value)} placeholder="Consumption L/100km" />
+            <p>Cost per km: QAR {fuelCostPerKm.toFixed(3)}</p>
+            <button className="btn" onClick={()=>copy(fuelCostPerKm.toFixed(3))}>Copy</button>
+          </div>}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<ConvertersStarter />);
+  </script>
+</body>
+</html>
